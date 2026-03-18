@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mulheres — Tesouraria UFADS</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <div class="page-header">
+      <h2>Mulheres</h2>
+      <p>Cadastro de mulheres por congregação</p>
+    </div>
+
+    <div class="page-actions">
+      <div class="filters-bar">
+        <input class="form-control" id="f-busca" type="text" placeholder="Buscar nome..." oninput="render()">
+        <select class="form-control" id="f-cong" onchange="render()">
+          <option value="">Todas as congregações</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">＋ Nova Mulher</button>
+    </div>
+
+    <div class="card">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr><th>Nome</th><th>Congregação</th><th>Telefone</th><th>Ações</th></tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty-state" style="display:none;">
+        <div class="icon">👩</div>
+        <p>Nenhuma mulher cadastrada.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal" style="max-width:460px;">
+    <div class="modal-header">
+      <h3 id="modal-title">Nova Mulher</h3>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div id="modal-alert" class="alert alert-error" style="display:none;"></div>
+    <div class="form-group">
+      <label>Nome *</label>
+      <input class="form-control" id="f-nome" type="text" placeholder="Nome completo">
+    </div>
+    <div class="form-group">
+      <label>Congregação *</label>
+      <select class="form-control" id="f-cong-sel"></select>
+    </div>
+    <div class="form-group">
+      <label>Telefone (opcional)</label>
+      <input class="form-control" id="f-tel" type="text" placeholder="(00) 00000-0000">
+    </div>
+    <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:8px;">
+      <button class="btn btn-outline" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvar()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+requireAuth();
+injectSidebar();
+
+let editId = null;
+
+function loadCongregacoes() {
+  const congs = getData('congregacoes');
+  const sel = document.getElementById('f-cong');
+  sel.innerHTML = '<option value="">Todas as congregações</option>' +
+    congs.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+  const sel2 = document.getElementById('f-cong-sel');
+  sel2.innerHTML = congs.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+}
+
+function openModal(id) {
+  editId = id || null;
+  loadCongregacoes();
+  const m = id ? getData('mulheres').find(x => x.id === id) : null;
+  document.getElementById('modal-title').textContent = id ? 'Editar Mulher' : 'Nova Mulher';
+  document.getElementById('f-nome').value = m ? m.nome : '';
+  document.getElementById('f-tel').value = m ? (m.telefone || '') : '';
+  if (m) document.getElementById('f-cong-sel').value = m.congregacao_id;
+  document.getElementById('modal-alert').style.display = 'none';
+  document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('active'); }
+
+function salvar() {
+  const nome = document.getElementById('f-nome').value.trim();
+  const cong_id = document.getElementById('f-cong-sel').value;
+  const tel = document.getElementById('f-tel').value.trim();
+  const al = document.getElementById('modal-alert');
+
+  if (!nome || !cong_id) { al.textContent = 'Preencha nome e congregação.'; al.style.display = 'block'; return; }
+
+  const list = getData('mulheres');
+  if (editId) {
+    const idx = list.findIndex(x => x.id === editId);
+    if (idx >= 0) list[idx] = { ...list[idx], nome, congregacao_id: cong_id, telefone: tel };
+  } else {
+    list.push({ id: genId(), nome, congregacao_id: cong_id, telefone: tel });
+  }
+  saveData('mulheres', list);
+  closeModal();
+  render();
+}
+
+function excluir(id) {
+  if (!confirm('Excluir esta mulher?')) return;
+  saveData('mulheres', getData('mulheres').filter(x => x.id !== id));
+  render();
+}
+
+function render() {
+  loadCongregacoes();
+  const busca = document.getElementById('f-busca').value.toLowerCase();
+  const congFilter = document.getElementById('f-cong').value;
+  const congs = getData('congregacoes');
+  let list = getData('mulheres');
+  if (busca) list = list.filter(m => m.nome.toLowerCase().includes(busca));
+  if (congFilter) list = list.filter(m => m.congregacao_id === congFilter);
+
+  const tbody = document.getElementById('tbody');
+  const empty = document.getElementById('empty');
+  if (list.length === 0) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = list.map(m => {
+    const cong = congs.find(c => c.id === m.congregacao_id);
+    return `<tr>
+      <td><strong>${m.nome}</strong></td>
+      <td>${cong ? cong.nome : '—'}</td>
+      <td>${m.telefone || '—'}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="openModal('${m.id}')">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="excluir('${m.id}')">🗑️</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+render();
+</script>
+</body>
+</html>

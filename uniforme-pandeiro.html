@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Uniforme Pandeiro — Tesouraria UFADS</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <div class="page-header">
+      <h2>🥁 Uniforme do Pandeiro</h2>
+      <p>Controle de pagamentos do uniforme do pandeiro</p>
+    </div>
+
+    <div class="grid-4" style="margin-bottom:20px;">
+      <div class="stat-card green"><div class="stat-label">Total Arrecadado</div><div class="stat-value small" id="s-arrecadado">R$ 0,00</div></div>
+      <div class="stat-card red"><div class="stat-label">Total Pendente</div><div class="stat-value small" id="s-pendente">R$ 0,00</div></div>
+      <div class="stat-card"><div class="stat-label">Pagas Integralmente</div><div class="stat-value small" id="s-quitadas">0</div></div>
+      <div class="stat-card orange"><div class="stat-label">Pendentes / Parciais</div><div class="stat-value small" id="s-pend-count">0</div></div>
+    </div>
+
+    <div class="page-actions">
+      <div class="filters-bar">
+        <input class="form-control" id="f-busca" type="text" placeholder="Buscar nome..." oninput="render()">
+        <select class="form-control" id="f-cong" onchange="render()">
+          <option value="">Todas as congregações</option>
+        </select>
+        <select class="form-control" id="f-status" onchange="render()">
+          <option value="">Todos os status</option>
+          <option value="pago integralmente">Pago integralmente</option>
+          <option value="pago parcialmente">Pago parcialmente</option>
+          <option value="não pago">Não pago</option>
+        </select>
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">＋ Novo Registro</button>
+    </div>
+
+    <div class="card">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Nome</th><th>Congregação</th><th>Valor Total</th>
+              <th>PIX</th><th>Dinheiro</th><th>Total Pago</th><th>Pendente</th>
+              <th>Status</th><th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty-state" style="display:none;">
+        <div class="icon">🥁</div>
+        <p>Nenhum registro encontrado.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Novo Registro</h3>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div id="modal-alert" class="alert alert-error" style="display:none;"></div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Nome da Mulher *</label>
+        <input class="form-control" id="f-nome" type="text" placeholder="Nome completo">
+      </div>
+      <div class="form-group">
+        <label>Congregação *</label>
+        <select class="form-control" id="f-cong-sel"></select>
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Valor Total (R$) *</label>
+        <input class="form-control" id="f-valor-total" type="number" min="0" step="0.01" placeholder="80,00" oninput="calcPag()">
+      </div>
+      <div class="form-group">
+        <label>Data do Pagamento</label>
+        <input class="form-control" id="f-data" type="date">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Valor em PIX (R$)</label>
+        <input class="form-control" id="f-pix" type="number" min="0" step="0.01" placeholder="0,00" oninput="calcPag()">
+      </div>
+      <div class="form-group">
+        <label>Valor em Dinheiro (R$)</label>
+        <input class="form-control" id="f-din" type="number" min="0" step="0.01" placeholder="0,00" oninput="calcPag()">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Total Pago</label>
+        <input class="form-control" id="f-total-pago" readonly style="background:#f0f0f0;">
+      </div>
+      <div class="form-group">
+        <label>Saldo Pendente</label>
+        <input class="form-control" id="f-saldo" readonly style="background:#f0f0f0;">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Observação</label>
+      <input class="form-control" id="f-obs" type="text" placeholder="Opcional">
+    </div>
+    <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:8px;">
+      <button class="btn btn-outline" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvar()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+requireAuth();
+injectSidebar();
+
+const KEY = 'uniforme_pandeiro';
+let editId = null;
+
+function loadCongs() {
+  const congs = getData('congregacoes');
+  document.getElementById('f-cong').innerHTML = '<option value="">Todas as congregações</option>' +
+    congs.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+  const sel = document.getElementById('f-cong-sel');
+  if (sel) sel.innerHTML = congs.map(c => `<option value="${c.id}">${c.nome}</option>`).join('');
+}
+
+function calcPag() {
+  const total = parseFloat(document.getElementById('f-valor-total').value) || 0;
+  const pix = parseFloat(document.getElementById('f-pix').value) || 0;
+  const din = parseFloat(document.getElementById('f-din').value) || 0;
+  const pago = pix + din;
+  document.getElementById('f-total-pago').value = fmt(pago);
+  document.getElementById('f-saldo').value = fmt(Math.max(0, total - pago));
+}
+
+function openModal(id) {
+  editId = id || null;
+  loadCongs();
+  const r = id ? getData(KEY).find(x => x.id === id) : null;
+  document.getElementById('modal-title').textContent = id ? 'Editar Registro' : 'Novo Registro';
+  document.getElementById('f-nome').value = r ? r.nome : '';
+  document.getElementById('f-valor-total').value = r ? r.valor_uniforme : '';
+  document.getElementById('f-pix').value = r ? (r.valor_pix || '') : '';
+  document.getElementById('f-din').value = r ? (r.valor_dinheiro || '') : '';
+  document.getElementById('f-data').value = r ? (r.data || today()) : today();
+  document.getElementById('f-obs').value = r ? (r.observacao || '') : '';
+  if (r) document.getElementById('f-cong-sel').value = r.congregacao_id;
+  document.getElementById('modal-alert').style.display = 'none';
+  calcPag();
+  document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('active'); }
+
+function salvar() {
+  const nome = document.getElementById('f-nome').value.trim();
+  const cong_id = document.getElementById('f-cong-sel').value;
+  const valor_uniforme = parseFloat(document.getElementById('f-valor-total').value) || 0;
+  const valor_pix = parseFloat(document.getElementById('f-pix').value) || 0;
+  const valor_dinheiro = parseFloat(document.getElementById('f-din').value) || 0;
+  const total_pago = valor_pix + valor_dinheiro;
+  const saldo_pendente = Math.max(0, valor_uniforme - total_pago);
+  const data = document.getElementById('f-data').value;
+  const obs = document.getElementById('f-obs').value.trim();
+  const al = document.getElementById('modal-alert');
+
+  if (!nome || !cong_id || !valor_uniforme) { al.textContent = 'Preencha nome, congregação e valor.'; al.style.display = 'block'; return; }
+  if (total_pago > valor_uniforme) { al.textContent = 'O pagamento não pode exceder o valor total.'; al.style.display = 'block'; return; }
+
+  const list = getData(KEY);
+  const obj = { nome, congregacao_id: cong_id, valor_uniforme, valor_pix, valor_dinheiro, total_pago, saldo_pendente, data, observacao: obs };
+
+  if (editId) {
+    const idx = list.findIndex(x => x.id === editId);
+    if (idx >= 0) list[idx] = { ...list[idx], ...obj };
+  } else {
+    obj.id = genId();
+    list.push(obj);
+    if (total_pago > 0) {
+      const forma = valor_pix > 0 && valor_dinheiro > 0 ? 'misto' : (valor_pix > 0 ? 'pix' : 'dinheiro');
+      const movs = getData('caixa');
+      movs.push({ id: genId(), tipo: 'entrada', data: data || today(), descricao: `Uniforme Pandeiro — ${nome}`, categoria: 'uniforme pandeiro', forma, valor: total_pago, valor_pix, valor_dinheiro, justificativa: '' });
+      saveData('caixa', movs);
+    }
+  }
+  saveData(KEY, list);
+  closeModal();
+  render();
+}
+
+function excluir(id) {
+  if (!confirm('Excluir este registro?')) return;
+  saveData(KEY, getData(KEY).filter(x => x.id !== id));
+  render();
+}
+
+function calcStats() {
+  const list = getData(KEY);
+  let arrecadado = 0, pendente = 0, quitadas = 0, pendCount = 0;
+  list.forEach(r => {
+    arrecadado += r.total_pago || 0;
+    pendente += r.saldo_pendente || 0;
+    if (statusText(r.valor_uniforme, r.total_pago) === 'pago integralmente') quitadas++;
+    else pendCount++;
+  });
+  document.getElementById('s-arrecadado').textContent = fmt(arrecadado);
+  document.getElementById('s-pendente').textContent = fmt(pendente);
+  document.getElementById('s-quitadas').textContent = quitadas;
+  document.getElementById('s-pend-count').textContent = pendCount;
+}
+
+function render() {
+  loadCongs();
+  const congs = getData('congregacoes');
+  const busca = document.getElementById('f-busca').value.toLowerCase();
+  const congFilter = document.getElementById('f-cong').value;
+  const statusFilter = document.getElementById('f-status').value;
+  let list = getData(KEY);
+  if (busca) list = list.filter(r => r.nome.toLowerCase().includes(busca));
+  if (congFilter) list = list.filter(r => r.congregacao_id === congFilter);
+  if (statusFilter) list = list.filter(r => statusText(r.valor_uniforme, r.total_pago) === statusFilter);
+
+  const tbody = document.getElementById('tbody');
+  const empty = document.getElementById('empty');
+  if (list.length === 0) { tbody.innerHTML = ''; empty.style.display = 'block'; calcStats(); return; }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = list.map(r => {
+    const cong = congs.find(c => c.id === r.congregacao_id);
+    return `<tr>
+      <td><strong>${r.nome}</strong></td>
+      <td>${cong ? cong.nome : '—'}</td>
+      <td class="money">${fmt(r.valor_uniforme)}</td>
+      <td class="money positive">${fmt(r.valor_pix)}</td>
+      <td class="money positive">${fmt(r.valor_dinheiro)}</td>
+      <td class="money positive">${fmt(r.total_pago)}</td>
+      <td class="money ${r.saldo_pendente > 0 ? 'negative' : 'neutral'}">${fmt(r.saldo_pendente)}</td>
+      <td>${statusBadge(r.valor_uniforme, r.total_pago)}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="openModal('${r.id}')">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="excluir('${r.id}')">🗑️</button>
+      </td>
+    </tr>`;
+  }).join('');
+  calcStats();
+}
+
+render();
+</script>
+</body>
+</html>

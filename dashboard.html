@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard — Tesouraria UFADS</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div class="main-content" id="main">
+    <div class="page-header">
+      <h2>Dashboard</h2>
+      <p id="data-hoje"></p>
+    </div>
+
+    <div class="grid-4" id="stats-top" style="margin-bottom:20px;"></div>
+    <div class="grid-4" id="stats-mid" style="margin-bottom:20px;"></div>
+    <div class="grid-4" id="stats-bot" style="margin-bottom:20px;"></div>
+
+    <div class="grid-2" style="margin-top:8px;">
+      <div class="card">
+        <div class="card-title">Últimas Movimentações</div>
+        <div id="ultimas-movs"></div>
+      </div>
+      <div class="card">
+        <div class="card-title">Ações Rápidas</div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px;">
+          <a href="caixa.html" class="btn btn-primary">💰 Nova Entrada/Saída</a>
+          <a href="uniforme-festividade.html" class="btn btn-outline">👗 Registrar Pagamento Uniforme</a>
+          <a href="vendas.html" class="btn btn-outline">🛒 Lançar Venda</a>
+          <a href="relatorios.html" class="btn btn-outline">📋 Ver Relatórios</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+requireAuth();
+injectSidebar();
+
+const hoje = new Date();
+document.getElementById('data-hoje').textContent =
+  hoje.toLocaleDateString('pt-BR', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+
+function calcDashboard() {
+  const caixa = getData('caixa');
+  const ufest = getData('uniforme_festividade');
+  const upand = getData('uniforme_pandeiro');
+  const vendas = getData('vendas');
+  const mulheres = getData('mulheres');
+
+  let totalEntradas = 0, totalSaidas = 0, totalPix = 0, totalDinheiro = 0;
+  caixa.forEach(m => {
+    if (m.tipo === 'entrada') {
+      totalEntradas += parseFloat(m.valor) || 0;
+      if (m.forma === 'pix') totalPix += parseFloat(m.valor) || 0;
+      else if (m.forma === 'dinheiro') totalDinheiro += parseFloat(m.valor) || 0;
+      else if (m.forma === 'misto') {
+        totalPix += parseFloat(m.valor_pix) || 0;
+        totalDinheiro += parseFloat(m.valor_dinheiro) || 0;
+      }
+    } else {
+      totalSaidas += parseFloat(m.valor) || 0;
+    }
+  });
+
+  const saldo = totalEntradas - totalSaidas;
+
+  // Uniformes festividade
+  let totalUnifFest = 0;
+  ufest.forEach(u => totalUnifFest += parseFloat(u.total_pago) || 0);
+
+  // Uniformes pandeiro
+  let totalUnifPand = 0;
+  upand.forEach(u => totalUnifPand += parseFloat(u.total_pago) || 0);
+
+  // Vendas
+  let totalVendas = 0;
+  vendas.forEach(v => totalVendas += parseFloat(v.total) || 0);
+
+  // Pendentes
+  const pendFest = ufest.filter(u => statusText(u.valor_uniforme, u.total_pago) !== 'pago integralmente').length;
+  const pendPand = upand.filter(u => statusText(u.valor_uniforme, u.total_pago) !== 'pago integralmente').length;
+  const parcFest = ufest.filter(u => statusText(u.valor_uniforme, u.total_pago) === 'pago parcialmente').length;
+  const parcPand = upand.filter(u => statusText(u.valor_uniforme, u.total_pago) === 'pago parcialmente').length;
+
+  document.getElementById('stats-top').innerHTML = `
+    <div class="stat-card green"><div class="stat-label">Saldo Total</div><div class="stat-value">${fmt(saldo)}</div><div class="stat-icon">💰</div></div>
+    <div class="stat-card green"><div class="stat-label">Total Entradas</div><div class="stat-value small">${fmt(totalEntradas)}</div><div class="stat-icon">⬆️</div></div>
+    <div class="stat-card red"><div class="stat-label">Total Saídas</div><div class="stat-value small">${fmt(totalSaidas)}</div><div class="stat-icon">⬇️</div></div>
+    <div class="stat-card purple"><div class="stat-label">Mulheres Cadastradas</div><div class="stat-value small">${mulheres.length}</div><div class="stat-icon">👩</div></div>
+  `;
+
+  document.getElementById('stats-mid').innerHTML = `
+    <div class="stat-card"><div class="stat-label">Recebido em PIX</div><div class="stat-value small">${fmt(totalPix)}</div><div class="stat-icon">📱</div></div>
+    <div class="stat-card"><div class="stat-label">Recebido em Dinheiro</div><div class="stat-value small">${fmt(totalDinheiro)}</div><div class="stat-icon">💵</div></div>
+    <div class="stat-card orange"><div class="stat-label">Arrecadado Vendas</div><div class="stat-value small">${fmt(totalVendas)}</div><div class="stat-icon">🛒</div></div>
+    <div class="stat-card pink"><div class="stat-label">Arrecadado Uniformes</div><div class="stat-value small">${fmt(totalUnifFest + totalUnifPand)}</div><div class="stat-icon">👗</div></div>
+  `;
+
+  document.getElementById('stats-bot').innerHTML = `
+    <div class="stat-card orange"><div class="stat-label">Pendentes Festividade</div><div class="stat-value small">${pendFest}</div><div class="stat-icon">⚠️</div></div>
+    <div class="stat-card orange"><div class="stat-label">Pendentes Pandeiro</div><div class="stat-value small">${pendPand}</div><div class="stat-icon">⚠️</div></div>
+    <div class="stat-card"><div class="stat-label">Parciais Festividade</div><div class="stat-value small">${parcFest}</div><div class="stat-icon">🔸</div></div>
+    <div class="stat-card"><div class="stat-label">Parciais Pandeiro</div><div class="stat-value small">${parcPand}</div><div class="stat-icon">🔸</div></div>
+  `;
+
+  // Últimas movimentações
+  const ultimas = [...caixa].reverse().slice(0, 6);
+  if (ultimas.length === 0) {
+    document.getElementById('ultimas-movs').innerHTML = '<div class="empty-state"><p>Nenhuma movimentação ainda.</p></div>';
+  } else {
+    document.getElementById('ultimas-movs').innerHTML = `
+      <table><thead><tr><th>Data</th><th>Descrição</th><th>Tipo</th><th>Valor</th></tr></thead>
+      <tbody>${ultimas.map(m => `
+        <tr>
+          <td>${fmtDate(m.data)}</td>
+          <td>${m.descricao || '—'}</td>
+          <td><span class="badge badge-${m.tipo}">${m.tipo === 'entrada' ? 'Entrada' : 'Saída'}</span></td>
+          <td class="money ${m.tipo === 'entrada' ? 'positive' : 'negative'}">${m.tipo === 'entrada' ? '+' : '-'}${fmt(m.valor)}</td>
+        </tr>`).join('')}
+      </tbody></table>`;
+  }
+}
+
+calcDashboard();
+</script>
+</body>
+</html>

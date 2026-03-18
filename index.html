@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tesouraria UFADS — Login</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    body {
+      background: linear-gradient(135deg, #4A2870 0%, #6B3FA0 50%, #9B6DD0 100%);
+      display: flex; align-items: center; justify-content: center; min-height: 100vh;
+    }
+    .login-wrapper { width: 100%; max-width: 420px; padding: 24px; }
+    .login-brand { text-align: center; margin-bottom: 32px; }
+    .login-brand .logo-icon { font-size: 52px; display: block; margin-bottom: 12px; }
+    .login-brand h1 { font-family: 'Playfair Display', serif; color: #fff; font-size: 26px; margin-bottom: 4px; }
+    .login-brand p { color: rgba(255,255,255,0.65); font-size: 13px; letter-spacing: 0.8px; }
+    .login-card { background: rgba(255,255,255,0.97); border-radius: 20px; padding: 36px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); }
+    .login-card h2 { font-family: 'Playfair Display', serif; font-size: 22px; color: #4A2870; margin-bottom: 24px; }
+    .login-card .form-control { padding: 12px 16px; font-size: 15px; }
+    .btn-login { width: 100%; padding: 13px; background: linear-gradient(135deg, #6B3FA0, #4A2870); color: #fff; border: none; border-radius: 10px; font-size: 16px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.3s; margin-top: 8px; }
+    .btn-login:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(107, 63, 160, 0.4); }
+    .login-footer { text-align: center; margin-top: 24px; color: rgba(255,255,255,0.6); font-size: 12px; }
+    .input-with-icon { position: relative; }
+    .input-with-icon .input-icon { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); font-size: 18px; pointer-events: none; }
+    .input-with-icon .form-control { padding-left: 44px; }
+    #alert-msg { display: none; background: #FFDCDC; color: #7A1010; border-left: 4px solid #C0392B; padding: 12px 16px; border-radius: 8px; margin-bottom: 16px; font-size: 14px; }
+    #reset-hint { display: none; margin-top: 14px; text-align: center; }
+    #reset-hint button { background: none; border: none; color: #6B3FA0; font-size: 14px; cursor: pointer; text-decoration: underline; font-family: 'DM Sans', sans-serif; padding: 0; }
+    #reset-hint button:hover { color: #4A2870; }
+    .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.55); z-index: 1000; align-items: center; justify-content: center; }
+    .modal-overlay.active { display: flex; }
+    .modal-box { background: #fff; border-radius: 18px; padding: 32px; width: 100%; max-width: 380px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); margin: 16px; }
+    .modal-box h3 { font-family: 'Playfair Display', serif; color: #4A2870; font-size: 20px; margin-bottom: 8px; }
+    .modal-box p { font-size: 13px; color: #666; margin-bottom: 20px; }
+    .modal-box .form-group { margin-bottom: 16px; }
+    .modal-box label { font-size: 13px; font-weight: 600; color: #444; display: block; margin-bottom: 6px; }
+    .modal-box .form-control { width: 100%; padding: 11px 14px; border: 1.5px solid #ddd; border-radius: 9px; font-size: 14px; box-sizing: border-box; transition: border 0.2s; }
+    .modal-box .form-control:focus { outline: none; border-color: #6B3FA0; }
+    .modal-actions { display: flex; gap: 10px; margin-top: 4px; }
+    .btn-confirm { flex: 1; padding: 11px; background: linear-gradient(135deg, #6B3FA0, #4A2870); color: #fff; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+    .btn-confirm:hover { opacity: 0.9; }
+    .btn-cancel { flex: 1; padding: 11px; background: #f0f0f0; color: #555; border: none; border-radius: 9px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+    .btn-cancel:hover { background: #e0e0e0; }
+    #modal-error { display: none; background: #FFDCDC; color: #7A1010; border-left: 4px solid #C0392B; padding: 10px 14px; border-radius: 7px; margin-bottom: 14px; font-size: 13px; }
+    #modal-success { display: none; background: #D4EDDA; color: #155724; border-left: 4px solid #28A745; padding: 10px 14px; border-radius: 7px; margin-bottom: 14px; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <div class="login-wrapper">
+    <div class="login-brand">
+      <span class="logo-icon">🌸</span>
+      <h1>Tesouraria UFADS</h1>
+      <p>DEPARTAMENTO DE MULHERES</p>
+    </div>
+    <div class="login-card">
+      <h2>Bem-vinda, Rayssa!</h2>
+      <div id="alert-msg">Usuário ou senha inválidos.</div>
+      <div class="form-group">
+        <label>Usuário</label>
+        <div class="input-with-icon">
+          <span class="input-icon">👤</span>
+          <input class="form-control" id="username" type="text" placeholder="Digite seu usuário" autocomplete="off">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Senha</label>
+        <div class="input-with-icon">
+          <span class="input-icon">🔒</span>
+          <input class="form-control" id="password" type="password" placeholder="Digite sua senha">
+        </div>
+      </div>
+      <button class="btn-login" onclick="doLogin()">Entrar no Sistema</button>
+      <div id="reset-hint">
+        <button onclick="openResetModal()">🔑 Esqueceu a senha? Clique aqui para redefinir</button>
+      </div>
+    </div>
+    <div class="login-footer">© 2026 UFADS — Acesso restrito à administradora</div>
+  </div>
+
+  <!-- Modal Redefinir Senha -->
+  <div class="modal-overlay" id="reset-modal">
+    <div class="modal-box">
+      <h3>🔑 Redefinir Senha</h3>
+      <p>Confirme seu usuário e a senha atual para definir uma nova senha.</p>
+      <div id="modal-error"></div>
+      <div id="modal-success"></div>
+      <div class="form-group">
+        <label>Usuário</label>
+        <input class="form-control" id="reset-user" type="text" placeholder="Digite seu usuário">
+      </div>
+      <div class="form-group">
+        <label>Senha atual</label>
+        <input class="form-control" id="reset-old" type="password" placeholder="Senha atual">
+      </div>
+      <div class="form-group">
+        <label>Nova senha</label>
+        <input class="form-control" id="reset-new" type="password" placeholder="Nova senha (mín. 4 caracteres)">
+      </div>
+      <div class="form-group">
+        <label>Confirmar nova senha</label>
+        <input class="form-control" id="reset-confirm" type="password" placeholder="Repita a nova senha">
+      </div>
+      <div class="modal-actions">
+        <button class="btn-cancel" onclick="closeResetModal()">Cancelar</button>
+        <button class="btn-confirm" onclick="doReset()">Salvar Senha</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    if (localStorage.getItem('ufads_auth') === 'true') window.location.href = 'dashboard.html';
+
+    let loginAttempts = 0;
+
+    function getPassword() {
+      return localStorage.getItem('ufads_password') || '123456';
+    }
+
+    function doLogin() {
+      const user = document.getElementById('username').value.trim();
+      const pass = document.getElementById('password').value;
+      const alertEl = document.getElementById('alert-msg');
+      if (user === 'rayssa' && pass === getPassword()) {
+        loginAttempts = 0;
+        localStorage.setItem('ufads_auth', 'true');
+        localStorage.setItem('ufads_user', 'Rayssa');
+        window.location.href = 'dashboard.html';
+      } else {
+        loginAttempts++;
+        alertEl.style.display = 'block';
+        if (loginAttempts >= 2) {
+          alertEl.textContent = 'Usuário ou senha inválidos. Você já errou ' + loginAttempts + ' vez(es).';
+          document.getElementById('reset-hint').style.display = 'block';
+        } else {
+          alertEl.textContent = 'Usuário ou senha inválidos.';
+        }
+      }
+    }
+
+    function openResetModal() {
+      document.getElementById('reset-modal').classList.add('active');
+      document.getElementById('modal-error').style.display = 'none';
+      document.getElementById('modal-success').style.display = 'none';
+      document.getElementById('reset-user').value = '';
+      document.getElementById('reset-old').value = '';
+      document.getElementById('reset-new').value = '';
+      document.getElementById('reset-confirm').value = '';
+    }
+
+    function closeResetModal() {
+      document.getElementById('reset-modal').classList.remove('active');
+    }
+
+    function doReset() {
+      const user = document.getElementById('reset-user').value.trim();
+      const oldPass = document.getElementById('reset-old').value;
+      const newPass = document.getElementById('reset-new').value;
+      const confirmPass = document.getElementById('reset-confirm').value;
+      const errEl = document.getElementById('modal-error');
+      const okEl = document.getElementById('modal-success');
+      errEl.style.display = 'none';
+      okEl.style.display = 'none';
+      if (user !== 'rayssa') {
+        errEl.textContent = 'Usuário não encontrado.';
+        errEl.style.display = 'block'; return;
+      }
+      if (oldPass !== getPassword()) {
+        errEl.textContent = 'Senha atual incorreta.';
+        errEl.style.display = 'block'; return;
+      }
+      if (newPass.length < 4) {
+        errEl.textContent = 'A nova senha deve ter pelo menos 4 caracteres.';
+        errEl.style.display = 'block'; return;
+      }
+      if (newPass !== confirmPass) {
+        errEl.textContent = 'A nova senha e a confirmação não coincidem.';
+        errEl.style.display = 'block'; return;
+      }
+      localStorage.setItem('ufads_password', newPass);
+      okEl.textContent = '✅ Senha redefinida com sucesso! Você já pode fazer login.';
+      okEl.style.display = 'block';
+      loginAttempts = 0;
+      document.getElementById('reset-hint').style.display = 'none';
+      document.getElementById('alert-msg').style.display = 'none';
+      setTimeout(() => closeResetModal(), 2000);
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        if (document.getElementById('reset-modal').classList.contains('active')) doReset();
+        else doLogin();
+      }
+    });
+  </script>
+</body>
+</html>

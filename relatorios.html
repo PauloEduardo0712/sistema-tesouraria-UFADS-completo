@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Relatórios — Tesouraria UFADS</title>
+  <link rel="stylesheet" href="css/style.css">
+  <style>
+    .report-tabs { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:24px; }
+    .tab-btn {
+      padding: 9px 18px;
+      border-radius: 8px;
+      border: 1.5px solid var(--border);
+      background: var(--surface);
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 13px;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    .tab-btn.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .report-panel { display:none; }
+    .report-panel.active { display:block; }
+    .report-summary { display:grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap:12px; margin-bottom:20px; }
+    @media print {
+      .report-tabs, .no-print, .sidebar { display:none!important; }
+      .main-content { margin:0!important; }
+      .report-panel { display:block!important; }
+      .report-panel:not(.active) { display:none!important; }
+    }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <div class="page-header" style="display:flex;justify-content:space-between;align-items:flex-start;">
+      <div>
+        <h2>📋 Relatórios</h2>
+        <p>Visualize e imprima relatórios financeiros</p>
+      </div>
+      <button class="btn btn-outline no-print" onclick="window.print()">🖨️ Imprimir</button>
+    </div>
+
+    <!-- Filtro de período -->
+    <div class="card no-print" style="margin-bottom:20px;">
+      <div style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;">
+        <div class="form-group" style="margin:0;">
+          <label>Data inicial</label>
+          <input class="form-control" id="f-ini" type="date" onchange="renderAll()">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>Data final</label>
+          <input class="form-control" id="f-fim" type="date" onchange="renderAll()">
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label>Congregação</label>
+          <select class="form-control" id="f-cong" onchange="renderAll()">
+            <option value="">Todas</option>
+          </select>
+        </div>
+        <button class="btn btn-outline" onclick="clearFilters()">Limpar Filtros</button>
+      </div>
+    </div>
+
+    <div class="report-tabs no-print">
+      <button class="tab-btn active" onclick="showTab('geral')">📊 Geral do Caixa</button>
+      <button class="tab-btn" onclick="showTab('pix')">📱 PIX</button>
+      <button class="tab-btn" onclick="showTab('dinheiro')">💵 Dinheiro</button>
+      <button class="tab-btn" onclick="showTab('saidas')">⬇️ Saídas</button>
+      <button class="tab-btn" onclick="showTab('festividade')">👗 Uniforme Festividade</button>
+      <button class="tab-btn" onclick="showTab('pandeiro')">🥁 Uniforme Pandeiro</button>
+      <button class="tab-btn" onclick="showTab('vendas')">🛒 Vendas</button>
+      <button class="tab-btn" onclick="showTab('congregacao')">⛪ Por Congregação</button>
+    </div>
+
+    <!-- GERAL -->
+    <div class="report-panel active" id="panel-geral">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-title">Relatório Geral do Caixa</div>
+        <div class="report-summary" id="r-geral-stats"></div>
+        <div class="table-wrapper" id="r-geral-table"></div>
+      </div>
+    </div>
+
+    <!-- PIX -->
+    <div class="report-panel" id="panel-pix">
+      <div class="card">
+        <div class="card-title">Relatório de Recebimentos via PIX</div>
+        <div class="report-summary" id="r-pix-stats"></div>
+        <div class="table-wrapper" id="r-pix-table"></div>
+      </div>
+    </div>
+
+    <!-- DINHEIRO -->
+    <div class="report-panel" id="panel-dinheiro">
+      <div class="card">
+        <div class="card-title">Relatório de Recebimentos em Dinheiro</div>
+        <div class="report-summary" id="r-din-stats"></div>
+        <div class="table-wrapper" id="r-din-table"></div>
+      </div>
+    </div>
+
+    <!-- SAÍDAS -->
+    <div class="report-panel" id="panel-saidas">
+      <div class="card">
+        <div class="card-title">Relatório de Saídas</div>
+        <div class="report-summary" id="r-saidas-stats"></div>
+        <div class="table-wrapper" id="r-saidas-table"></div>
+      </div>
+    </div>
+
+    <!-- FESTIVIDADE -->
+    <div class="report-panel" id="panel-festividade">
+      <div class="card">
+        <div class="card-title">Relatório — Uniforme da Festividade</div>
+        <div class="report-summary" id="r-fest-stats"></div>
+        <div class="table-wrapper" id="r-fest-table"></div>
+      </div>
+    </div>
+
+    <!-- PANDEIRO -->
+    <div class="report-panel" id="panel-pandeiro">
+      <div class="card">
+        <div class="card-title">Relatório — Uniforme do Pandeiro</div>
+        <div class="report-summary" id="r-pand-stats"></div>
+        <div class="table-wrapper" id="r-pand-table"></div>
+      </div>
+    </div>
+
+    <!-- VENDAS -->
+    <div class="report-panel" id="panel-vendas">
+      <div class="card">
+        <div class="card-title">Relatório de Vendas</div>
+        <div class="report-summary" id="r-vend-stats"></div>
+        <div class="table-wrapper" id="r-vend-table"></div>
+      </div>
+    </div>
+
+    <!-- CONGREGAÇÃO -->
+    <div class="report-panel" id="panel-congregacao">
+      <div class="card">
+        <div class="card-title">Relatório por Congregação</div>
+        <div id="r-cong-content"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+requireAuth();
+injectSidebar();
+
+function showTab(name) {
+  document.querySelectorAll('.report-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+  event.target.classList.add('active');
+}
+
+function clearFilters() {
+  document.getElementById('f-ini').value = '';
+  document.getElementById('f-fim').value = '';
+  document.getElementById('f-cong').value = '';
+  renderAll();
+}
+
+function filterByDate(list) {
+  const ini = document.getElementById('f-ini').value;
+  const fim = document.getElementById('f-fim').value;
+  if (ini) list = list.filter(x => (x.data || '') >= ini);
+  if (fim) list = list.filter(x => (x.data || '') <= fim);
+  return list;
+}
+
+function statCard(label, value, cls) {
+  return `<div class="stat-card ${cls||''}"><div class="stat-label">${label}</div><div class="stat-value small">${value}</div></div>`;
+}
+
+function tableHTML(headers, rows) {
+  if (rows.length === 0) return '<div class="empty-state"><p>Nenhum registro no período.</p></div>';
+  return `<table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+function renderAll() {
+  const congs = getData('congregacoes');
+  // Load congregações filter
+  const sel = document.getElementById('f-cong');
+  sel.innerHTML = '<option value="">Todas</option>' + congs.map(c=>`<option value="${c.id}">${c.nome}</option>`).join('');
+
+  const congFilter = sel.value;
+
+  // GERAL
+  let caixa = filterByDate(getData('caixa'));
+  if (congFilter) { /* caixa não tem congregação direta, skip */ }
+  let totalE = 0, totalS = 0, totalPix = 0, totalDin = 0;
+  caixa.forEach(m => {
+    if (m.tipo === 'entrada') {
+      totalE += m.valor || 0;
+      if (m.forma === 'pix') totalPix += m.valor || 0;
+      else if (m.forma === 'dinheiro') totalDin += m.valor || 0;
+      else if (m.forma === 'misto') { totalPix += m.valor_pix || 0; totalDin += m.valor_dinheiro || 0; }
+    } else totalS += m.valor || 0;
+  });
+  document.getElementById('r-geral-stats').innerHTML =
+    statCard('Total Entradas', fmt(totalE), 'green') +
+    statCard('Total Saídas', fmt(totalS), 'red') +
+    statCard('Saldo Final', fmt(totalE - totalS), '') +
+    statCard('Recebido PIX', fmt(totalPix), '') +
+    statCard('Recebido Dinheiro', fmt(totalDin), '');
+  document.getElementById('r-geral-table').innerHTML = tableHTML(
+    ['Data','Tipo','Descrição','Categoria','Forma','Valor'],
+    caixa.reverse().map(m => [
+      fmtDate(m.data),
+      `<span class="badge badge-${m.tipo}">${m.tipo === 'entrada' ? 'Entrada' : 'Saída'}</span>`,
+      m.descricao || '—',
+      m.categoria || '—',
+      formaBadge(m.forma),
+      `<span class="money ${m.tipo==='entrada'?'positive':'negative'}">${m.tipo==='entrada'?'+':'-'}${fmt(m.valor)}</span>`
+    ])
+  );
+
+  // PIX
+  let pixMovs = filterByDate(getData('caixa')).filter(m => m.tipo === 'entrada' && (m.forma === 'pix' || m.forma === 'misto'));
+  let totalPixR = 0;
+  pixMovs.forEach(m => { totalPixR += m.forma === 'misto' ? (m.valor_pix || 0) : (m.valor || 0); });
+  document.getElementById('r-pix-stats').innerHTML = statCard('Total via PIX', fmt(totalPixR), 'green') + statCard('Registros', pixMovs.length, '');
+  document.getElementById('r-pix-table').innerHTML = tableHTML(
+    ['Data','Descrição','Categoria','Valor PIX'],
+    pixMovs.reverse().map(m => [fmtDate(m.data), m.descricao||'—', m.categoria||'—',
+      `<span class="money positive">${fmt(m.forma==='misto'?m.valor_pix:m.valor)}</span>`])
+  );
+
+  // DINHEIRO
+  let dinMovs = filterByDate(getData('caixa')).filter(m => m.tipo === 'entrada' && (m.forma === 'dinheiro' || m.forma === 'misto'));
+  let totalDinR = 0;
+  dinMovs.forEach(m => { totalDinR += m.forma === 'misto' ? (m.valor_dinheiro || 0) : (m.valor || 0); });
+  document.getElementById('r-din-stats').innerHTML = statCard('Total em Dinheiro', fmt(totalDinR), 'green') + statCard('Registros', dinMovs.length, '');
+  document.getElementById('r-din-table').innerHTML = tableHTML(
+    ['Data','Descrição','Categoria','Valor Dinheiro'],
+    dinMovs.reverse().map(m => [fmtDate(m.data), m.descricao||'—', m.categoria||'—',
+      `<span class="money positive">${fmt(m.forma==='misto'?m.valor_dinheiro:m.valor)}</span>`])
+  );
+
+  // SAÍDAS
+  let saidas = filterByDate(getData('caixa')).filter(m => m.tipo === 'saida');
+  let totalSaidasR = 0; saidas.forEach(m => totalSaidasR += m.valor || 0);
+  document.getElementById('r-saidas-stats').innerHTML = statCard('Total Saídas', fmt(totalSaidasR), 'red') + statCard('Registros', saidas.length, '');
+  document.getElementById('r-saidas-table').innerHTML = tableHTML(
+    ['Data','Descrição','Categoria','Justificativa','Valor'],
+    saidas.reverse().map(m => [fmtDate(m.data), m.descricao||'—', m.categoria||'—',
+      m.justificativa||'—', `<span class="money negative">-${fmt(m.valor)}</span>`])
+  );
+
+  // FESTIVIDADE
+  let fest = getData('uniforme_festividade');
+  if (congFilter) fest = fest.filter(r => r.congregacao_id === congFilter);
+  let fArrecadado = 0, fPendente = 0;
+  fest.forEach(r => { fArrecadado += r.total_pago || 0; fPendente += r.saldo_pendente || 0; });
+  const fQuit = fest.filter(r => statusText(r.valor_uniforme, r.total_pago) === 'pago integralmente').length;
+  const fParc = fest.filter(r => statusText(r.valor_uniforme, r.total_pago) === 'pago parcialmente').length;
+  const fPend = fest.filter(r => statusText(r.valor_uniforme, r.total_pago) === 'não pago').length;
+  document.getElementById('r-fest-stats').innerHTML =
+    statCard('Arrecadado', fmt(fArrecadado), 'green') + statCard('Pendente', fmt(fPendente), 'red') +
+    statCard('Quitadas', fQuit, '') + statCard('Parciais', fParc, 'orange') + statCard('Não pagas', fPend, 'red');
+  document.getElementById('r-fest-table').innerHTML = tableHTML(
+    ['Nome','Congregação','Valor Total','PIX','Dinheiro','Total Pago','Pendente','Status'],
+    fest.map(r => {
+      const cong = congs.find(c => c.id === r.congregacao_id);
+      return [r.nome, cong?cong.nome:'—', fmt(r.valor_uniforme),
+        fmt(r.valor_pix), fmt(r.valor_dinheiro), fmt(r.total_pago),
+        `<span class="money ${r.saldo_pendente>0?'negative':'neutral'}">${fmt(r.saldo_pendente)}</span>`,
+        statusBadge(r.valor_uniforme, r.total_pago)];
+    })
+  );
+
+  // PANDEIRO
+  let pand = getData('uniforme_pandeiro');
+  if (congFilter) pand = pand.filter(r => r.congregacao_id === congFilter);
+  let pArrecadado = 0, pPendente = 0;
+  pand.forEach(r => { pArrecadado += r.total_pago || 0; pPendente += r.saldo_pendente || 0; });
+  document.getElementById('r-pand-stats').innerHTML =
+    statCard('Arrecadado', fmt(pArrecadado), 'green') + statCard('Pendente', fmt(pPendente), 'red') +
+    statCard('Quitadas', pand.filter(r=>statusText(r.valor_uniforme,r.total_pago)==='pago integralmente').length, '');
+  document.getElementById('r-pand-table').innerHTML = tableHTML(
+    ['Nome','Congregação','Valor Total','PIX','Dinheiro','Total Pago','Pendente','Status'],
+    pand.map(r => {
+      const cong = congs.find(c => c.id === r.congregacao_id);
+      return [r.nome, cong?cong.nome:'—', fmt(r.valor_uniforme),
+        fmt(r.valor_pix), fmt(r.valor_dinheiro), fmt(r.total_pago),
+        `<span class="money ${r.saldo_pendente>0?'negative':'neutral'}">${fmt(r.saldo_pendente)}</span>`,
+        statusBadge(r.valor_uniforme, r.total_pago)];
+    })
+  );
+
+  // VENDAS
+  let vendas = filterByDate(getData('vendas'));
+  let vTotal = 0, vItens = 0;
+  vendas.forEach(v => { vTotal += v.total || 0; vItens += v.quantidade || 0; });
+  // Agrupar por produto
+  const byProd = {};
+  vendas.forEach(v => {
+    if (!byProd[v.produto]) byProd[v.produto] = { qtd: 0, total: 0 };
+    byProd[v.produto].qtd += v.quantidade || 0;
+    byProd[v.produto].total += v.total || 0;
+  });
+  document.getElementById('r-vend-stats').innerHTML =
+    statCard('Total Arrecadado', fmt(vTotal), 'green') +
+    statCard('Total Vendas', vendas.length, '') +
+    statCard('Itens Vendidos', vItens, '') +
+    Object.entries(byProd).map(([p,d]) => statCard(p, fmt(d.total), '')).join('');
+  document.getElementById('r-vend-table').innerHTML = tableHTML(
+    ['Data','Produto','Qtde','Valor Unit.','Total','Forma'],
+    vendas.reverse().map(v => [fmtDate(v.data), v.produto, v.quantidade, fmt(v.valor_unitario),
+      `<span class="money positive">${fmt(v.total)}</span>`, formaBadge(v.forma)])
+  );
+
+  // CONGREGAÇÃO
+  const festAll = getData('uniforme_festividade');
+  const pandAll = getData('uniforme_pandeiro');
+  let congHTML = '';
+  congs.forEach(c => {
+    const cf = festAll.filter(r => r.congregacao_id === c.id);
+    const cp = pandAll.filter(r => r.congregacao_id === c.id);
+    const fTotal = cf.reduce((a,r) => a + (r.total_pago||0), 0);
+    const pTotal = cp.reduce((a,r) => a + (r.total_pago||0), 0);
+    const fPend = cf.reduce((a,r) => a + (r.saldo_pendente||0), 0);
+    const pPend = cp.reduce((a,r) => a + (r.saldo_pendente||0), 0);
+    congHTML += `<div style="margin-bottom:24px;">
+      <h4 style="font-family:'Playfair Display',serif;color:var(--primary-dark);margin-bottom:12px;">⛪ ${c.nome}</h4>
+      <div class="grid-4" style="margin-bottom:12px;">
+        ${statCard('Arrecadado Festividade', fmt(fTotal), 'green')}
+        ${statCard('Arrecadado Pandeiro', fmt(pTotal), 'green')}
+        ${statCard('Pendente Festividade', fmt(fPend), 'red')}
+        ${statCard('Pendente Pandeiro', fmt(pPend), 'red')}
+      </div>
+      ${cf.length > 0 ? `<p style="font-weight:600;margin-bottom:8px;">Uniforme Festividade</p>
+        <div class="table-wrapper" style="margin-bottom:12px;">${tableHTML(
+          ['Nome','Total Pago','Pendente','Status'],
+          cf.map(r => [r.nome, fmt(r.total_pago), fmt(r.saldo_pendente), statusBadge(r.valor_uniforme, r.total_pago)])
+        )}</div>` : ''}
+      ${cp.length > 0 ? `<p style="font-weight:600;margin-bottom:8px;">Uniforme Pandeiro</p>
+        <div class="table-wrapper">${tableHTML(
+          ['Nome','Total Pago','Pendente','Status'],
+          cp.map(r => [r.nome, fmt(r.total_pago), fmt(r.saldo_pendente), statusBadge(r.valor_uniforme, r.total_pago)])
+        )}</div>` : ''}
+    </div><hr style="border:1px solid var(--border);margin-bottom:24px;">`;
+  });
+  document.getElementById('r-cong-content').innerHTML = congHTML || '<div class="empty-state"><p>Nenhuma congregação cadastrada.</p></div>';
+}
+
+renderAll();
+</script>
+</body>
+</html>

@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Controle de Caixa — Tesouraria UFADS</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <div class="page-header">
+      <h2>Controle de Caixa</h2>
+      <p>Registre entradas e saídas financeiras</p>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:24px;">
+      <div class="stat-card green"><div class="stat-label">Saldo Atual</div><div class="stat-value" id="s-saldo">R$ 0,00</div></div>
+      <div class="stat-card"><div class="stat-label">Total Entradas</div><div class="stat-value small" id="s-entradas">R$ 0,00</div></div>
+      <div class="stat-card red"><div class="stat-label">Total Saídas</div><div class="stat-value small" id="s-saidas">R$ 0,00</div></div>
+    </div>
+
+    <div class="page-actions">
+      <div class="filters-bar">
+        <input class="form-control" id="f-busca" type="text" placeholder="Buscar..." oninput="renderTabela()">
+        <select class="form-control" id="f-tipo" onchange="renderTabela()">
+          <option value="">Todos os tipos</option>
+          <option value="entrada">Entradas</option>
+          <option value="saida">Saídas</option>
+        </select>
+        <input class="form-control" id="f-data-ini" type="date" onchange="renderTabela()">
+        <input class="form-control" id="f-data-fim" type="date" onchange="renderTabela()">
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">＋ Nova Movimentação</button>
+    </div>
+
+    <div class="card">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Tipo</th>
+              <th>Descrição</th>
+              <th>Categoria</th>
+              <th>Forma</th>
+              <th>Valor</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty-state" style="display:none;">
+        <div class="icon">💰</div>
+        <p>Nenhuma movimentação encontrada.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3 id="modal-title">Nova Movimentação</h3>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div id="modal-alert" class="alert alert-error" style="display:none;"></div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Tipo *</label>
+        <select class="form-control" id="f-tipo-mov" onchange="toggleSaidaFields()">
+          <option value="entrada">Entrada</option>
+          <option value="saida">Saída</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Data *</label>
+        <input class="form-control" id="f-data" type="date">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Descrição *</label>
+      <input class="form-control" id="f-desc" type="text" placeholder="Descrição da movimentação">
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Categoria *</label>
+        <select class="form-control" id="f-cat"></select>
+      </div>
+      <div class="form-group">
+        <label>Forma de Pagamento *</label>
+        <select class="form-control" id="f-forma" onchange="toggleForma()">
+          <option value="pix">PIX</option>
+          <option value="dinheiro">Dinheiro</option>
+          <option value="misto">Misto</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="val-simples">
+      <div class="form-group">
+        <label>Valor (R$) *</label>
+        <input class="form-control" id="f-valor" type="number" min="0" step="0.01" placeholder="0,00">
+      </div>
+    </div>
+
+    <div id="val-misto" style="display:none;">
+      <div class="form-row">
+        <div class="form-group">
+          <label>Valor em PIX (R$)</label>
+          <input class="form-control" id="f-pix" type="number" min="0" step="0.01" placeholder="0,00" oninput="calcMisto()">
+        </div>
+        <div class="form-group">
+          <label>Valor em Dinheiro (R$)</label>
+          <input class="form-control" id="f-din" type="number" min="0" step="0.01" placeholder="0,00" oninput="calcMisto()">
+        </div>
+      </div>
+      <div class="form-group">
+        <label>Total Calculado</label>
+        <input class="form-control" id="f-total-misto" type="text" readonly style="background:#f0f0f0;">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Observação</label>
+      <input class="form-control" id="f-obs" type="text" placeholder="Opcional">
+    </div>
+
+    <div class="form-group" id="just-group">
+      <label>Justificativa * <small style="color:#C0392B;">(obrigatória para saídas)</small></label>
+      <textarea class="form-control" id="f-just" rows="3" placeholder="Informe a justificativa da saída..."></textarea>
+    </div>
+
+    <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:8px;">
+      <button class="btn btn-outline" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvar()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+requireAuth();
+injectSidebar();
+
+const CATS_ENTRADA = ['uniforme festividade','uniforme pandeiro','venda de pamonha','venda de pão','oferta','contribuição','outro'];
+const CATS_SAIDA = ['compra de tecido','compra de material','pagamento de decoração','ajuda financeira','transporte','alimentação','outro'];
+
+let editId = null;
+
+function openModal(id) {
+  editId = id || null;
+  const m = id ? getData('caixa').find(x => x.id === id) : null;
+  document.getElementById('modal-title').textContent = id ? 'Editar Movimentação' : 'Nova Movimentação';
+  document.getElementById('f-data').value = m ? m.data : today();
+  document.getElementById('f-desc').value = m ? m.descricao : '';
+  document.getElementById('f-obs').value = m ? m.observacao || '' : '';
+  document.getElementById('f-just').value = m ? m.justificativa || '' : '';
+  document.getElementById('f-tipo-mov').value = m ? m.tipo : 'entrada';
+  document.getElementById('f-forma').value = m ? (m.forma || 'pix') : 'pix';
+  document.getElementById('f-valor').value = m ? (m.valor || '') : '';
+  document.getElementById('f-pix').value = m ? (m.valor_pix || '') : '';
+  document.getElementById('f-din').value = m ? (m.valor_dinheiro || '') : '';
+  document.getElementById('modal-alert').style.display = 'none';
+  toggleSaidaFields();
+  toggleForma();
+  document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('active'); }
+
+function toggleSaidaFields() {
+  const tipo = document.getElementById('f-tipo-mov').value;
+  document.getElementById('just-group').style.display = tipo === 'saida' ? 'block' : 'none';
+  const cat = document.getElementById('f-cat');
+  const cats = tipo === 'entrada' ? CATS_ENTRADA : CATS_SAIDA;
+  cat.innerHTML = cats.map(c => `<option value="${c}">${c.charAt(0).toUpperCase() + c.slice(1)}</option>`).join('');
+}
+
+function toggleForma() {
+  const forma = document.getElementById('f-forma').value;
+  document.getElementById('val-simples').style.display = forma === 'misto' ? 'none' : 'block';
+  document.getElementById('val-misto').style.display = forma === 'misto' ? 'block' : 'none';
+}
+
+function calcMisto() {
+  const p = parseFloat(document.getElementById('f-pix').value) || 0;
+  const d = parseFloat(document.getElementById('f-din').value) || 0;
+  document.getElementById('f-total-misto').value = fmt(p + d);
+}
+
+function showError(msg) {
+  const el = document.getElementById('modal-alert');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function salvar() {
+  const tipo = document.getElementById('f-tipo-mov').value;
+  const data = document.getElementById('f-data').value;
+  const desc = document.getElementById('f-desc').value.trim();
+  const cat = document.getElementById('f-cat').value;
+  const forma = document.getElementById('f-forma').value;
+  const just = document.getElementById('f-just').value.trim();
+  const obs = document.getElementById('f-obs').value.trim();
+
+  if (!data || !desc || !cat) return showError('Preencha todos os campos obrigatórios.');
+  if (tipo === 'saida' && !just) return showError('Justificativa é obrigatória para saídas.');
+
+  let valor = 0, valor_pix = 0, valor_dinheiro = 0;
+  if (forma === 'misto') {
+    valor_pix = parseFloat(document.getElementById('f-pix').value) || 0;
+    valor_dinheiro = parseFloat(document.getElementById('f-din').value) || 0;
+    valor = valor_pix + valor_dinheiro;
+    if (valor <= 0) return showError('Informe os valores do pagamento misto.');
+  } else {
+    valor = parseFloat(document.getElementById('f-valor').value) || 0;
+    if (valor <= 0) return showError('Informe um valor válido.');
+  }
+
+  const movs = getData('caixa');
+  if (editId) {
+    const idx = movs.findIndex(x => x.id === editId);
+    if (idx >= 0) movs[idx] = { ...movs[idx], tipo, data, descricao: desc, categoria: cat, forma, valor, valor_pix, valor_dinheiro, justificativa: just, observacao: obs };
+  } else {
+    movs.push({ id: genId(), tipo, data, descricao: desc, categoria: cat, forma, valor, valor_pix, valor_dinheiro, justificativa: just, observacao: obs });
+  }
+  saveData('caixa', movs);
+  closeModal();
+  renderTabela();
+  calcSaldos();
+}
+
+function excluir(id) {
+  if (!confirm('Excluir esta movimentação?')) return;
+  saveData('caixa', getData('caixa').filter(x => x.id !== id));
+  renderTabela();
+  calcSaldos();
+}
+
+function calcSaldos() {
+  const movs = getData('caixa');
+  let e = 0, s = 0;
+  movs.forEach(m => {
+    if (m.tipo === 'entrada') e += parseFloat(m.valor) || 0;
+    else s += parseFloat(m.valor) || 0;
+  });
+  document.getElementById('s-saldo').textContent = fmt(e - s);
+  document.getElementById('s-entradas').textContent = fmt(e);
+  document.getElementById('s-saidas').textContent = fmt(s);
+}
+
+function renderTabela() {
+  let movs = getData('caixa');
+  const busca = document.getElementById('f-busca').value.toLowerCase();
+  const tipo = document.getElementById('f-tipo').value;
+  const ini = document.getElementById('f-data-ini').value;
+  const fim = document.getElementById('f-data-fim').value;
+
+  if (busca) movs = movs.filter(m => (m.descricao||'').toLowerCase().includes(busca) || (m.categoria||'').toLowerCase().includes(busca));
+  if (tipo) movs = movs.filter(m => m.tipo === tipo);
+  if (ini) movs = movs.filter(m => m.data >= ini);
+  if (fim) movs = movs.filter(m => m.data <= fim);
+
+  movs = [...movs].reverse();
+
+  const tbody = document.getElementById('tbody');
+  const empty = document.getElementById('empty');
+  if (movs.length === 0) { tbody.innerHTML = ''; empty.style.display = 'block'; return; }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = movs.map(m => `
+    <tr>
+      <td>${fmtDate(m.data)}</td>
+      <td><span class="badge badge-${m.tipo}">${m.tipo === 'entrada' ? 'Entrada' : 'Saída'}</span></td>
+      <td><strong>${m.descricao || '—'}</strong>${m.justificativa ? `<br><small style="color:#888;">${m.justificativa}</small>` : ''}</td>
+      <td>${m.categoria || '—'}</td>
+      <td>${formaBadge(m.forma)}</td>
+      <td class="money ${m.tipo === 'entrada' ? 'positive' : 'negative'}">${m.tipo === 'entrada' ? '+' : '-'}${fmt(m.valor)}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="openModal('${m.id}')">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="excluir('${m.id}')">🗑️</button>
+      </td>
+    </tr>`).join('');
+}
+
+toggleSaidaFields();
+renderTabela();
+calcSaldos();
+</script>
+</body>
+</html>

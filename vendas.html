@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vendas — Tesouraria UFADS</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="layout">
+  <div class="main-content">
+    <div class="page-header">
+      <h2>🛒 Vendas e Arrecadações</h2>
+      <p>Registre as vendas de produtos do departamento</p>
+    </div>
+
+    <div class="grid-3" style="margin-bottom:20px;">
+      <div class="stat-card green"><div class="stat-label">Total Arrecadado</div><div class="stat-value" id="s-total">R$ 0,00</div></div>
+      <div class="stat-card"><div class="stat-label">Total de Vendas</div><div class="stat-value small" id="s-count">0</div></div>
+      <div class="stat-card"><div class="stat-label">Itens Vendidos</div><div class="stat-value small" id="s-itens">0</div></div>
+    </div>
+
+    <div class="page-actions">
+      <div class="filters-bar">
+        <input class="form-control" id="f-busca" type="text" placeholder="Buscar produto..." oninput="render()">
+        <input class="form-control" id="f-data-ini" type="date" onchange="render()">
+        <input class="form-control" id="f-data-fim" type="date" onchange="render()">
+      </div>
+      <button class="btn btn-primary" onclick="openModal()">＋ Nova Venda</button>
+    </div>
+
+    <div class="card">
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th><th>Produto</th><th>Qtde</th><th>Valor Unit.</th>
+              <th>Total</th><th>Forma</th><th>Observação</th><th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+      <div id="empty" class="empty-state" style="display:none;">
+        <div class="icon">🛒</div>
+        <p>Nenhuma venda registrada ainda.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-header">
+      <h3 id="modal-title">Nova Venda</h3>
+      <button class="modal-close" onclick="closeModal()">×</button>
+    </div>
+    <div id="modal-alert" class="alert alert-error" style="display:none;"></div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Produto *</label>
+        <select class="form-control" id="f-produto" onchange="checkOutro()">
+          <option value="pamonha">Pamonha</option>
+          <option value="pão">Pão</option>
+          <option value="bolo">Bolo</option>
+          <option value="refrigerante">Refrigerante</option>
+          <option value="outro">Outro</option>
+        </select>
+      </div>
+      <div class="form-group" id="outro-group" style="display:none;">
+        <label>Nome do Produto *</label>
+        <input class="form-control" id="f-produto-outro" type="text" placeholder="Ex: Coxinha">
+      </div>
+    </div>
+
+    <div class="form-row">
+      <div class="form-group">
+        <label>Data *</label>
+        <input class="form-control" id="f-data" type="date">
+      </div>
+      <div class="form-group">
+        <label>Forma de Recebimento</label>
+        <select class="form-control" id="f-forma">
+          <option value="dinheiro">Dinheiro</option>
+          <option value="pix">PIX</option>
+          <option value="misto">Misto</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="form-row-3">
+      <div class="form-group">
+        <label>Quantidade *</label>
+        <input class="form-control" id="f-qtd" type="number" min="1" step="1" placeholder="0" oninput="calcTotal()">
+      </div>
+      <div class="form-group">
+        <label>Valor Unit. (R$) *</label>
+        <input class="form-control" id="f-unit" type="number" min="0" step="0.01" placeholder="0,00" oninput="calcTotal()">
+      </div>
+      <div class="form-group">
+        <label>Total</label>
+        <input class="form-control" id="f-total" readonly style="background:#f0f0f0;">
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Observação</label>
+      <input class="form-control" id="f-obs" type="text" placeholder="Opcional">
+    </div>
+
+    <div style="display:flex;gap:12px;justify-content:flex-end;margin-top:8px;">
+      <button class="btn btn-outline" onclick="closeModal()">Cancelar</button>
+      <button class="btn btn-primary" onclick="salvar()">Salvar</button>
+    </div>
+  </div>
+</div>
+
+<script src="js/utils.js"></script>
+<script src="js/sidebar.js"></script>
+<script>
+requireAuth();
+injectSidebar();
+let editId = null;
+
+function checkOutro() {
+  const v = document.getElementById('f-produto').value;
+  document.getElementById('outro-group').style.display = v === 'outro' ? 'block' : 'none';
+}
+
+function calcTotal() {
+  const q = parseFloat(document.getElementById('f-qtd').value) || 0;
+  const u = parseFloat(document.getElementById('f-unit').value) || 0;
+  document.getElementById('f-total').value = fmt(q * u);
+}
+
+function openModal(id) {
+  editId = id || null;
+  const r = id ? getData('vendas').find(x => x.id === id) : null;
+  document.getElementById('modal-title').textContent = id ? 'Editar Venda' : 'Nova Venda';
+  document.getElementById('f-data').value = r ? r.data : today();
+  document.getElementById('f-qtd').value = r ? r.quantidade : '';
+  document.getElementById('f-unit').value = r ? r.valor_unitario : '';
+  document.getElementById('f-obs').value = r ? (r.observacao || '') : '';
+  document.getElementById('f-forma').value = r ? (r.forma || 'dinheiro') : 'dinheiro';
+  const produtos = ['pamonha','pão','bolo','refrigerante','outro'];
+  if (r) {
+    if (produtos.includes(r.produto)) {
+      document.getElementById('f-produto').value = r.produto;
+    } else {
+      document.getElementById('f-produto').value = 'outro';
+      document.getElementById('f-produto-outro').value = r.produto;
+    }
+  }
+  document.getElementById('modal-alert').style.display = 'none';
+  checkOutro();
+  calcTotal();
+  document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() { document.getElementById('modal').classList.remove('active'); }
+
+function salvar() {
+  const prodSel = document.getElementById('f-produto').value;
+  const produto = prodSel === 'outro' ? document.getElementById('f-produto-outro').value.trim() : prodSel;
+  const data = document.getElementById('f-data').value;
+  const forma = document.getElementById('f-forma').value;
+  const quantidade = parseInt(document.getElementById('f-qtd').value) || 0;
+  const valor_unitario = parseFloat(document.getElementById('f-unit').value) || 0;
+  const total = quantidade * valor_unitario;
+  const obs = document.getElementById('f-obs').value.trim();
+  const al = document.getElementById('modal-alert');
+
+  if (!produto || !data || quantidade <= 0 || valor_unitario <= 0) {
+    al.textContent = 'Preencha todos os campos obrigatórios.';
+    al.style.display = 'block';
+    return;
+  }
+
+  const list = getData('vendas');
+  const obj = { produto, data, forma, quantidade, valor_unitario, total, observacao: obs };
+
+  if (editId) {
+    const idx = list.findIndex(x => x.id === editId);
+    if (idx >= 0) list[idx] = { ...list[idx], ...obj };
+  } else {
+    obj.id = genId();
+    list.push(obj);
+    // Impactar caixa
+    const movs = getData('caixa');
+    movs.push({ id: genId(), tipo: 'entrada', data, descricao: `Venda de ${produto} (${quantidade} un.)`, categoria: produto.toLowerCase().includes('pamonha') ? 'venda de pamonha' : produto.toLowerCase().includes('pão') ? 'venda de pão' : 'outro', forma, valor: total, justificativa: '' });
+    saveData('caixa', movs);
+  }
+  saveData('vendas', list);
+  closeModal();
+  render();
+}
+
+function excluir(id) {
+  if (!confirm('Excluir esta venda?')) return;
+  saveData('vendas', getData('vendas').filter(x => x.id !== id));
+  render();
+}
+
+function calcStats() {
+  const list = getData('vendas');
+  let total = 0, itens = 0;
+  list.forEach(v => { total += v.total || 0; itens += v.quantidade || 0; });
+  document.getElementById('s-total').textContent = fmt(total);
+  document.getElementById('s-count').textContent = list.length;
+  document.getElementById('s-itens').textContent = itens;
+}
+
+function render() {
+  const busca = document.getElementById('f-busca').value.toLowerCase();
+  const ini = document.getElementById('f-data-ini').value;
+  const fim = document.getElementById('f-data-fim').value;
+  let list = getData('vendas');
+  if (busca) list = list.filter(v => v.produto.toLowerCase().includes(busca));
+  if (ini) list = list.filter(v => v.data >= ini);
+  if (fim) list = list.filter(v => v.data <= fim);
+  list = [...list].reverse();
+
+  const tbody = document.getElementById('tbody');
+  const empty = document.getElementById('empty');
+  if (list.length === 0) { tbody.innerHTML = ''; empty.style.display = 'block'; calcStats(); return; }
+  empty.style.display = 'none';
+
+  tbody.innerHTML = list.map(v => `
+    <tr>
+      <td>${fmtDate(v.data)}</td>
+      <td><strong>${v.produto}</strong></td>
+      <td>${v.quantidade}</td>
+      <td>${fmt(v.valor_unitario)}</td>
+      <td class="money positive">${fmt(v.total)}</td>
+      <td>${formaBadge(v.forma)}</td>
+      <td>${v.observacao || '—'}</td>
+      <td>
+        <button class="btn btn-outline btn-sm" onclick="openModal('${v.id}')">✏️</button>
+        <button class="btn btn-danger btn-sm" onclick="excluir('${v.id}')">🗑️</button>
+      </td>
+    </tr>`).join('');
+  calcStats();
+}
+
+render();
+</script>
+</body>
+</html>
